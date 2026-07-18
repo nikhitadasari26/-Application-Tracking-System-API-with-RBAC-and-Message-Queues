@@ -1,0 +1,61 @@
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ats_user
+      POSTGRES_PASSWORD: securepassword
+      POSTGRES_DB: ats_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  queue:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: npm run dev
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=ats_user
+      - DB_PASSWORD=securepassword
+      - DB_NAME=ats_db
+      - DATABASE_URL=postgresql://ats_user:securepassword@db:5432/ats_db?schema=public
+      - QUEUE_URL=redis://queue:6379
+      - JWT_SECRET=super_secret_jwt_key
+      - PRISMA_HIDE_UPDATE_MESSAGE=true
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+      - queue
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: npm run worker
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=ats_user
+      - DB_PASSWORD=securepassword
+      - DB_NAME=ats_db
+      - DATABASE_URL=postgresql://ats_user:securepassword@db:5432/ats_db?schema=public
+      - QUEUE_URL=redis://queue:6379
+      - JWT_SECRET=super_secret_jwt_key
+      - PRISMA_HIDE_UPDATE_MESSAGE=true
+    depends_on:
+      - db
+      - queue
+
+volumes:
+  pgdata:

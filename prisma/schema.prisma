@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  candidate
+  recruiter
+  hiring_manager
+}
+
+enum JobStatus {
+  open
+  closed
+}
+
+model Company {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  created_at DateTime @default(now())
+
+  users User[]
+  jobs  Job[]
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password_hash String
+  role          Role
+  company_id    String?
+  created_at    DateTime @default(now())
+
+  company Company? @relation(fields: [company_id], references: [id])
+
+  jobs                 Job[]
+  applications         Application[]
+  application_histories ApplicationHistory[]
+}
+
+model Job {
+  id          String    @id @default(uuid())
+  company_id  String
+  title       String
+  description String
+  status      JobStatus @default(open)
+  created_by  String
+  created_at  DateTime  @default(now())
+
+  company      Company       @relation(fields: [company_id], references: [id])
+  creator      User          @relation(fields: [created_by], references: [id])
+  applications Application[]
+}
+
+model Application {
+  id           String   @id @default(uuid())
+  job_id       String
+  candidate_id String
+  stage        String   @default("Applied")
+  resume_url   String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  job       Job                  @relation(fields: [job_id], references: [id])
+  candidate User                 @relation(fields: [candidate_id], references: [id])
+  history   ApplicationHistory[]
+}
+
+model ApplicationHistory {
+  id             String   @id @default(uuid())
+  application_id String
+  previous_stage String?
+  new_stage      String
+  changed_by     String
+  changed_at     DateTime @default(now())
+
+  application Application @relation(fields: [application_id], references: [id])
+  changer     User        @relation(fields: [changed_by], references: [id])
+}
